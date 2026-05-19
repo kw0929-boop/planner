@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>과외 플래너</title>
+<style>
+  :root {
+    --green: #1D9E75; --green-light: #E1F5EE; --green-dark: #085041;
+    --blue: #185FA5; --blue-light: #E6F1FB;
+    --amber-light: #FAEEDA; --amber-dark: #633806;
+    --red-light: #FCEBEB; --red-dark: #A32D2D;
+    --bg: #f5f5f0; --card: #ffffff; --border: rgba(0,0,0,0.1);
+    --text: #1a1a18; --text2: #5f5e5a; --text3: #9c9a92;
+    --radius: 14px; --radius-sm: 10px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1a1a18; --card: #2c2c2a; --border: rgba(255,255,255,0.1);
+      --text: #e8e6de; --text2: #9c9a92; --text3: #5f5e5a;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  /* Auth */
+  #auth-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; padding: 24px; }
+  .auth-logo { width: 60px; height: 60px; background: var(--green); border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 28px; margin-bottom: 20px; }
+  .auth-title { font-size: 22px; font-weight: 600; margin-bottom: 6px; }
+  .auth-sub { font-size: 14px; color: var(--text2); margin-bottom: 32px; }
+  .auth-card { background: var(--card); border-radius: var(--radius); border: 0.5px solid var(--border); padding: 24px; width: 100%; max-width: 360px; }
+  .role-tabs { display: flex; background: var(--bg); border-radius: var(--radius-sm); padding: 3px; margin-bottom: 20px; }
+  .role-tab { flex: 1; padding: 8px; text-align: center; font-size: 14px; border-radius: 8px; cursor: pointer; color: var(--text2); border: none; background: none; }
+  .role-tab.active { background: var(--card); color: var(--text); font-weight: 500; }
+  .form-group { margin-bottom: 14px; }
+  .form-group label { font-size: 12px; color: var(--text2); display: block; margin-bottom: 5px; }
+  .form-group input { width: 100%; padding: 11px 13px; border-radius: var(--radius-sm); border: 0.5px solid var(--border); background: var(--bg); color: var(--text); font-size: 15px; outline: none; }
+  .form-group input:focus { border-color: var(--green); }
+  .form-group select { width: 100%; padding: 11px 13px; border-radius: var(--radius-sm); border: 0.5px solid var(--border); background: var(--bg); color: var(--text); font-size: 15px; outline: none; }
+  .btn-primary { width: 100%; padding: 13px; background: var(--green); color: #fff; border: none; border-radius: var(--radius-sm); font-size: 15px; font-weight: 500; cursor: pointer; margin-top: 4px; }
+  .btn-secondary { background: none; border: none; color: var(--green); font-size: 13px; cursor: pointer; margin-top: 12px; display: block; width: 100%; text-align: center; }
+  .auth-error { font-size: 12px; color: #A32D2D; margin-top: 8px; text-align: center; }
+
+  /* App shell */
+  #app { display: none; flex-direction: column; min-height: 100vh; max-width: 480px; margin: 0 auto; }
+  .topbar { background: var(--card); border-bottom: 0.5px solid var(--border); padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 10; }
+  .topbar h1 { font-size: 17px; font-weight: 600; }
+  .topbar-right { display: flex; gap: 8px; align-items: center; }
+  .icon-btn { width: 34px; height: 34px; border-radius: 50%; background: var(--bg); border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; color: var(--text2); font-size: 18px; }
+  .content { flex: 1; padding: 14px; padding-bottom: 80px; }
+  .tab-nav { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 480px; background: var(--card); border-top: 0.5px solid var(--border); display: flex; padding: 6px 0 10px; z-index: 10; }
+  .tab-btn { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; border: none; background: none; cursor: pointer; padding: 4px 0; color: var(--text3); font-size: 10px; }
+  .tab-btn.active { color: var(--green); }
+  .tab-btn svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Cards */
+  .card { background: var(--card); border-radius: var(--radius); border: 0.5px solid var(--border); padding: 14px; margin-bottom: 10px; }
+  .card-pressable { cursor: pointer; transition: opacity 0.15s; }
+  .card-pressable:active { opacity: 0.7; }
+  .badge { font-size: 11px; padding: 2px 8px; border-radius: 20px; font-weight: 500; display: inline-block; }
+  .section-title { font-size: 12px; font-weight: 500; color: var(--text2); margin: 16px 0 8px; letter-spacing: 0.03em; }
+  .avatar { border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 600; flex-shrink: 0; }
+  .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+  .stat-card { background: var(--card); border-radius: var(--radius-sm); border: 0.5px solid var(--border); padding: 12px; }
+  .stat-label { font-size: 11px; color: var(--text2); margin-bottom: 4px; }
+  .stat-val { font-size: 22px; font-weight: 600; color: var(--text); }
+  .stat-sub { font-size: 11px; color: var(--text3); margin-top: 2px; }
+  .progress-bar { height: 5px; background: var(--bg); border-radius: 3px; overflow: hidden; margin-top: 8px; }
+  .progress-fill { height: 100%; border-radius: 3px; background: var(--green); transition: width 0.4s; }
+  .row { display: flex; align-items: center; gap: 10px; }
+  .flex1 { flex: 1; }
+  .name { font-size: 14px; font-weight: 500; }
+  .meta { font-size: 12px; color: var(--text2); margin-top: 2px; }
+
+  /* Homework */
+  .hw-title { font-size: 14px; font-weight: 500; margin-bottom: 4px; }
+  .hw-desc { font-size: 12px; color: var(--text2); line-height: 1.5; margin-bottom: 8px; }
+  .hw-meta { font-size: 11px; color: var(--text3); }
+  .check-item { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 0.5px solid var(--border); }
+  .check-item:last-child { border-bottom: none; }
+  .check-circle { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--border); cursor: pointer; flex-shrink: 0; display: flex; align-items: center; justify-content: center; transition: all 0.2s; }
+  .check-circle.done { background: var(--green); border-color: var(--green); }
+  .check-circle.done::after { content: '✓'; color: white; font-size: 12px; font-weight: 600; }
+  .check-text { font-size: 13px; flex: 1; transition: color 0.2s; }
+  .check-text.done { color: var(--text3); text-decoration: line-through; }
+
+  /* Note */
+  .stars { color: #EF9F27; font-size: 14px; letter-spacing: 1px; }
+  .note-content { font-size: 13px; color: var(--text2); line-height: 1.6; }
+  .feedback-box { background: var(--bg); border-radius: 8px; padding: 9px 11px; font-size: 12px; color: var(--text2); margin-top: 8px; }
+
+  /* FAB */
+  .fab { position: fixed; bottom: 74px; right: 50%; transform: translateX(calc(50% - 220px + 16px)); width: 52px; height: 52px; border-radius: 50%; background: var(--green); border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 24px; color: white; box-shadow: 0 2px 12px rgba(29,158,117,0.35); z-index: 9; }
+  @media (max-width: 480px) { .fab { right: 16px; transform: none; } }
+
+  /* Modal / bottom sheet */
+  .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 50; display: none; align-items: flex-end; justify-content: center; }
+  .overlay.open { display: flex; }
+  .sheet { background: var(--card); border-radius: 20px 20px 0 0; padding: 16px; width: 100%; max-width: 480px; max-height: 90vh; overflow-y: auto; }
+  .sheet-handle { width: 36px; height: 4px; background: var(--border); border-radius: 2px; margin: 0 auto 16px; }
+  .sheet h2 { font-size: 16px; font-weight: 600; margin-bottom: 16px; }
+  .sheet .form-group input, .sheet .form-group select, .sheet .form-group textarea { background: var(--bg); }
+  .sheet .form-group textarea { width: 100%; padding: 11px 13px; border-radius: var(--radius-sm); border: 0.5px solid var(--border); background: var(--bg); color: var(--text); font-size: 14px; outline: none; resize: none; line-height: 1.5; font-family: inherit; }
+  .rating-stars { display: flex; gap: 8px; }
+  .rating-star { font-size: 26px; cursor: pointer; color: var(--border); transition: color 0.15s; }
+  .rating-star.lit { color: #EF9F27; }
+  .btn-row { display: flex; gap: 8px; margin-top: 14px; }
+  .btn-outline { flex: 1; padding: 12px; border-radius: var(--radius-sm); border: 0.5px solid var(--border); background: none; color: var(--text); font-size: 14px; cursor: pointer; }
+  .btn-green { flex: 1; padding: 12px; border-radius: var(--radius-sm); border: none; background: var(--green); color: white; font-size: 14px; font-weight: 500; cursor: pointer; }
+  .btn-blue { flex: 1; padding: 12px; border-radius: var(--radius-sm); border: none; background: var(--blue); color: white; font-size: 14px; font-weight: 500; cursor: pointer; }
+  .btn-danger { flex: 1; padding: 12px; border-radius: var(--radius-sm); border: none; background: #A32D2D; color: white; font-size: 14px; cursor: pointer; }
+
+  /* Toast */
+  .toast { position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%); background: #1a1a18; color: #fff; font-size: 13px; padding: 10px 18px; border-radius: 20px; z-index: 100; opacity: 0; transition: opacity 0.3s; pointer-events: none; white-space: nowrap; }
+  .toast.show { opacity: 1; }
+
+  /* Loading */
+  .loading { text-align: center; padding: 40px 0; color: var(--text3); font-size: 14px; }
+  .spinner { width: 28px; height: 28px; border: 2.5px solid var(--border); border-top-color: var(--green); border-radius: 50%; animation: spin 0.7s linear infinite; margin: 0 auto 10px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Role badge */
+  .role-badge { font-size: 11px; padding: 2px 8px; border-radius: 10px; font-weight: 500; }
+  .role-teacher { background: var(--green-light); color: var(--green-dark); }
+  .role-student { background: var(--blue-light); color: var(--blue); }
+
+  /* Chip filter */
+  .chip-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .chip { font-size: 12px; padding: 5px 12px; border-radius: 20px; border: 0.5px solid var(--border); background: var(--card); cursor: pointer; color: var(--text2); }
+  .chip.active { background: var(--green-light); border-color: #5DCAA5; color: var(--green-dark); }
+
+  .empty { text-align: center; padding: 48px 0; color: var(--text3); font-size: 14px; }
+  .priority-high { background: var(--red-light); color: var(--red-dark); }
+  .priority-med { background: var(--amber-light); color: var(--amber-dark); }
+</style>
+</head>
+<body>
+
+<!-- Auth Screen -->
+<div id="auth-screen">
+  <div class="auth-logo">📚</div>
+  <div class="auth-title">과외 플래너</div>
+  <div class="auth-sub">선생님과 학생을 연결하는 스마트 과외 앱</div>
+  <div class="auth-card">
+    <div class="role-tabs">
+      <button class="role-tab active" onclick="setRole('teacher')">선생님</button>
+      <button class="role-tab" onclick="setRole('student')">학생</button>
+    </div>
+    <div id="auth-mode-tabs" style="display:flex;gap:6px;margin-bottom:16px;">
+      <button class="chip active" onclick="setAuthMode('login')" id="mode-login">로그인</button>
+      <button class="chip" onclick="setAuthMode('signup')" id="mode-signup">회원가입</button>
+    </div>
+    <div class="form-group">
+      <label>이메일</label>
+      <input type="email" id="auth-email" placeholder="이메일 입력">
+    </div>
+    <div class="form-group">
+      <label>비밀번호</label>
+      <input type="password" id="auth-password" placeholder="비밀번호 (6자 이상)">
+    </div>
+    <div id="signup-fields" style="display:none;">
+      <div class="form-group">
+        <label>이름</label>
+        <input type="text" id="auth-name" placeholder="이름 입력">
+      </div>
+      <div id="student-fields" style="display:none;">
+        <div class="form-group">
+          <label>학교/학년</label>
+          <input type="text" id="auth-school" placeholder="예: 고등학교 1학년">
+        </div>
+        <div class="form-group">
+          <label>선생님 이메일 (연결할 선생님)</label>
+          <input type="email" id="auth-teacher-email" placeholder="선생님 이메일 입력">
+        </div>
+      </div>
+    </div>
+    <div id="auth-error" class="auth-error"></div>
+    <button class="btn-primary" onclick="handleAuth()" id="auth-btn">로그인</button>
+    <button class="btn-secondary" onclick="toggleAuthMode()" id="auth-toggle">회원가입하기</button>
+  </div>
+</div>
+
+<!-- App -->
+<div id="app">
+  <div class="topbar">
+    <div>
+      <div style="font-size:12px;color:var(--text3);" id="top-greeting"></div>
+      <h1 id="top-title">과외 플래너</h1>
+    </div>
+    <div class="topbar-right">
+      <span class="role-badge" id="role-badge"></span>
+      <button class="icon-btn" onclick="signOut()" title="로그아웃">⎋</button>
+    </div>
+  </div>
+
+  <div class="content" id="content">
+    <div class="loading"><div class="spinner"></div>불러오는 중...</div>
+  </div>
+
+  <!-- FAB (teacher only) -->
+  <button class="fab" id="fab" onclick="openFab()" style="display:none;">+</button>
+
+  <nav class="tab-nav" id="tab-nav">
+    <!-- tabs injected by JS -->
+  </nav>
+</div>
+
+<!-- Overlays -->
+<div class="overlay" id="overlay" onclick="closeOverlay(event)">
+  <div class="sheet" id="sheet" onclick="event.stopPropagation()">
+    <div class="sheet-handle"></div>
+    <div id="sheet-body"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- Firebase -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-app.js";
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut as fbSignOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-auth.js";
+import { getFirestore, collection, doc, addDoc, setDoc, getDoc, getDocs, updateDoc, deleteDoc, onSnapshot, query, where, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBd_XUIbTYwHTYNoU0sx-utp_zE-qTy1BI",
+  authDomain: "project-1-fdb12.firebaseapp.com",
+  projectId: "project-1-fdb12",
+  storageBucket: "project-1-fdb12.firebasestorage.app",
+  messagingSenderId: "879743684504",
+  appId: "1:879743684504:web:0fb1367210f949938ce5ed",
+  measurementId: "G-J9RSK1GT7B"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+// ── State ──
+let currentUser = null;
+let userProfile = null;
+let currentTab = 'home';
+let selectedRole = 'teacher';
+let authMode = 'login';
+let noteRating = 4;
+let filterStudentId = null;
+let unsubListeners = [];
+
+// ── Auth UI ──
+window.setRole = (r) => {
+  selectedRole = r;
+  document.querySelectorAll('.role-tab').forEach(t => t.classList.remove('active'));
+  event.target.classList.add('active');
+  document.getElementById('student-fields').style.display = r === 'student' ? '' : 'none';
+};
+window.setAuthMode = (m) => {
+  authMode = m;
+  document.getElementById('signup-fields').style.display = m === 'signup' ? '' : 'none';
+  document.getElementById('student-fields').style.display = (m === 'signup' && selectedRole === 'student') ? '' : 'none';
+  document.getElementById('auth-btn').textContent = m === 'login' ? '로그인' : '회원가입';
+  document.getElementById('auth-toggle').textContent = m === 'login' ? '회원가입하기' : '이미 계정이 있어요';
+  document.getElementById('mode-login').classList.toggle('active', m === 'login');
+  document.getElementById('mode-signup').classList.toggle('active', m === 'signup');
+};
+window.toggleAuthMode = () => setAuthMode(authMode === 'login' ? 'signup' : 'login');
+
+window.handleAuth = async () => {
+  const email = document.getElementById('auth-email').value.trim();
+  const password = document.getElementById('auth-password').value;
+  const errEl = document.getElementById('auth-error');
+  errEl.textContent = '';
+  if (!email || !password) { errEl.textContent = '이메일과 비밀번호를 입력해 주세요.'; return; }
+  try {
+    if (authMode === 'login') {
+      await signInWithEmailAndPassword(auth, email, password);
+    } else {
+      const name = document.getElementById('auth-name').value.trim();
+      if (!name) { errEl.textContent = '이름을 입력해 주세요.'; return; }
+      const cred = await createUserWithEmailAndPassword(auth, email, password);
+      const uid = cred.user.uid;
+      const profile = { uid, email, name, role: selectedRole, createdAt: serverTimestamp() };
+      if (selectedRole === 'student') {
+        profile.school = document.getElementById('auth-school').value.trim();
+        profile.teacherEmail = document.getElementById('auth-teacher-email').value.trim();
+        // Find teacher uid
+        const tq = query(collection(db, 'users'), where('email', '==', profile.teacherEmail), where('role', '==', 'teacher'));
+        const tSnap = await getDocs(tq);
+        if (!tSnap.empty) profile.teacherId = tSnap.docs[0].id;
+      }
+      await setDoc(doc(db, 'users', uid), profile);
+    }
+  } catch(e) {
+    const msgs = { 'auth/user-not-found':'계정을 찾을 수 없어요.','auth/wrong-password':'비밀번호가 틀렸어요.','auth/email-already-in-use':'이미 사용 중인 이메일이에요.','auth/weak-password':'비밀번호는 6자 이상이어야 해요.' };
+    errEl.textContent = msgs[e.code] || e.message;
+  }
+};
+
+window.signOut = async () => {
+  unsubListeners.forEach(u => u());
+  unsubListeners = [];
+  await fbSignOut(auth);
+};
+
+// ── Auth state ──
+onAuthStateChanged(auth, async (user) => {
+  if (user) {
+    currentUser = user;
+    const snap = await getDoc(doc(db, 'users', user.uid));
+    if (snap.exists()) {
+      userProfile = snap.data();
+      initApp();
+    } else {
+      await fbSignOut(auth);
+    }
+  } else {
+    currentUser = null; userProfile = null;
+    document.getElementById('auth-screen').style.display = 'flex';
+    document.getElementById('app').style.display = 'none';
+  }
+});
+
+// ── App init ──
+function initApp() {
+  document.getElementById('auth-screen').style.display = 'none';
+  document.getElementById('app').style.display = 'flex';
+  const isTeacher = userProfile.role === 'teacher';
+  document.getElementById('top-greeting').textContent = new Date().toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'short'});
+  document.getElementById('top-title').textContent = userProfile.name + ' 선생님' * isTeacher || userProfile.name;
+  document.getElementById('top-title').textContent = isTeacher ? userProfile.name + ' 선생님' : userProfile.name;
+  document.getElementById('role-badge').textContent = isTeacher ? '선생님' : '학생';
+  document.getElementById('role-badge').className = 'role-badge ' + (isTeacher ? 'role-teacher' : 'role-student');
+  document.getElementById('fab').style.display = isTeacher ? 'flex' : 'none';
+  buildTabs(isTeacher);
+  goTab('home');
+}
+
+function buildTabs(isTeacher) {
+  const tabs = isTeacher
+    ? [['home','홈','M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z'],['homework','숙제','M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2'],['notes','수업노트','M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.753 0-3.332.477-4.5 1.253'],['students','학생','M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z']]
+    : [['home','홈','M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z'],['homework','숙제','M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2'],['notes','수업기록','M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.753 0-3.332.477-4.5 1.253']];
+  document.getElementById('tab-nav').innerHTML = tabs.map(([id,label,path]) =>
+    `<button class="tab-btn" id="tab-${id}" onclick="goTab('${id}')">
+      <svg viewBox="0 0 24 24"><path d="${path}"/></svg>
+      <span>${label}</span>
+    </button>`
+  ).join('');
+}
+
+window.goTab = (t) => {
+  currentTab = t;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  const el = document.getElementById('tab-' + t);
+  if (el) el.classList.add('active');
+  unsubListeners.forEach(u => u()); unsubListeners = [];
+  if (userProfile.role === 'teacher') {
+    if (t === 'home') renderTeacherHome();
+    else if (t === 'homework') renderTeacherHomework();
+    else if (t === 'notes') renderTeacherNotes();
+    else if (t === 'students') renderTeacherStudents();
+  } else {
+    if (t === 'home') renderStudentHome();
+    else if (t === 'homework') renderStudentHomework();
+    else if (t === 'notes') renderStudentNotes();
+  }
+};
+
+window.openFab = () => {
+  if (currentTab === 'homework') openAddHomework();
+  else if (currentTab === 'notes') openAddNote();
+  else if (currentTab === 'students') openAddStudent();
+  else openAddHomework();
+};
+
+// ── Helpers ──
+const col = (c) => collection(db, c);
+const starStr = (r) => '★'.repeat(r) + '☆'.repeat(5-r);
+const fmtDate = (ts) => ts?.toDate ? ts.toDate().toLocaleDateString('ko-KR',{month:'short',day:'numeric'}) : (ts||'');
+function setContent(html) { document.getElementById('content').innerHTML = html; }
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+window.closeOverlay = (e) => { if (e.target === document.getElementById('overlay')) { document.getElementById('overlay').classList.remove('open'); } };
+function openSheet(html) { document.getElementById('sheet-body').innerHTML = html; document.getElementById('overlay').classList.add('open'); }
+function closeSheet() { document.getElementById('overlay').classList.remove('open'); }
+window.closeSheet = closeSheet;
+
+// ── Teacher: Home ──
+async function renderTeacherHome() {
+  setContent(`<div class="loading"><div class="spinner"></div>불러오는 중...</div>`);
+  const uid = currentUser.uid;
+  // Students
+  const sSnap = await getDocs(query(col('users'), where('teacherId','==',uid)));
+  const students = sSnap.docs.map(d=>({id:d.id,...d.data()}));
+  // Homeworks
+  const hwSnap = await getDocs(query(col('homeworks'), where('teacherId','==',uid), orderBy('createdAt','desc')));
+  const hws = hwSnap.docs.map(d=>({id:d.id,...d.data()})).slice(0,3);
+  // Notes
+  const nSnap = await getDocs(query(col('notes'), where('teacherId','==',uid), orderBy('createdAt','desc')));
+  const notes = nSnap.docs.map(d=>({id:d.id,...d.data()})).slice(0,2);
+
+  setContent(`
+    <div class="stat-grid">
+      <div class="stat-card"><div class="stat-label">담당 학생</div><div class="stat-val">${students.length}명</div></div>
+      <div class="stat-card"><div class="stat-label">출제한 숙제</div><div class="stat-val">${hwSnap.size}개</div></div>
+    </div>
+    <div class="section-title">최근 숙제</div>
+    ${hws.length ? hws.map(hw => {
+      const st = students.find(s=>s.id===hw.studentId);
+      const done = (hw.done||[]).filter(Boolean).length;
+      const total = (hw.items||[]).length || 1;
+      const pct = Math.round(done/total*100);
+      return `<div class="card card-pressable" onclick="openHwDetail('${hw.id}')">
+        <div class="row" style="margin-bottom:6px;">
+          <span class="badge ${hw.priority==='high'?'priority-high':'priority-med'}">${hw.priority==='high'?'중요':'보통'}</span>
+          <span style="font-size:12px;color:var(--text2);margin-left:4px;">${st?.name||'학생'}</span>
+          <span style="flex:1;"></span>
+          <span style="font-size:11px;color:var(--text3);">~${hw.due||''}</span>
+        </div>
+        <div class="hw-title">${hw.title}</div>
+        <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+        <div class="hw-meta" style="margin-top:5px;">${done}/${total} 완료</div>
+      </div>`;
+    }).join('') : '<div class="empty">아직 숙제가 없어요<br><small>숙제 탭에서 추가해보세요</small></div>'}
+    <div class="section-title">최근 수업 노트</div>
+    ${notes.length ? notes.map(n=>{
+      const st = students.find(s=>s.id===n.studentId);
+      return `<div class="card card-pressable" onclick="openNoteDetail('${n.id}')">
+        <div class="row" style="margin-bottom:5px;">
+          <span style="font-size:13px;font-weight:500;">${st?.name||'학생'}</span>
+          <span class="badge" style="background:var(--blue-light);color:var(--blue);margin-left:6px;">${n.subject||''}</span>
+          <span style="flex:1;"></span>
+          <span class="stars">${starStr(n.rating||4)}</span>
+        </div>
+        <div class="note-content">${(n.content||'').slice(0,80)}${n.content?.length>80?'...':''}</div>
+      </div>`;
+    }).join('') : '<div class="empty">아직 수업 노트가 없어요</div>'}
+  `);
+}
+
+// ── Teacher: Homework ──
+function renderTeacherHomework() {
+  setContent(`<div class="loading"><div class="spinner"></div></div>`);
+  const uid = currentUser.uid;
+  const q = query(col('homeworks'), where('teacherId','==',uid), orderBy('createdAt','desc'));
+  const unsub = onSnapshot(q, async snap => {
+    const hws = snap.docs.map(d=>({id:d.id,...d.data()}));
+    const sSnap = await getDocs(query(col('users'), where('teacherId','==',uid)));
+    const students = sSnap.docs.map(d=>({id:d.id,...d.data()}));
+    if (!hws.length) { setContent('<div class="empty" style="padding-top:60px;">출제한 숙제가 없어요<br><small>+ 버튼으로 숙제를 추가해보세요</small></div>'); return; }
+    setContent(hws.map(hw=>{
+      const st = students.find(s=>s.id===hw.studentId);
+      const done = (hw.done||[]).filter(Boolean).length;
+      const total = (hw.items||[]).length || 1;
+      const pct = Math.round(done/total*100);
+      return `<div class="card card-pressable" onclick="openHwDetail('${hw.id}')">
+        <div class="row" style="margin-bottom:6px;">
+          <span class="badge ${hw.priority==='high'?'priority-high':'priority-med'}">${hw.priority==='high'?'중요':'보통'}</span>
+          <span style="font-size:12px;color:var(--text2);margin-left:5px;">${st?.name||'학생'}</span>
+          <span style="flex:1;"></span>
+          <span style="font-size:11px;color:var(--text3);">~${hw.due||''}</span>
+        </div>
+        <div class="hw-title">${hw.title}</div>
+        <div class="hw-desc">${hw.desc||''}</div>
+        <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+        <div class="hw-meta" style="margin-top:5px;">${done}/${total} 완료 · ${pct}%</div>
+      </div>`;
+    }).join(''));
+  });
+  unsubListeners.push(unsub);
+}
+
+window.openHwDetail = async (hwId) => {
+  const snap = await getDoc(doc(db,'homeworks',hwId));
+  if (!snap.exists()) return;
+  const hw = {id:snap.id,...snap.data()};
+  const sSnap = await getDoc(doc(db,'users',hw.studentId));
+  const stName = sSnap.exists() ? sSnap.data().name : '학생';
+  const isTeacher = userProfile.role === 'teacher';
+  openSheet(`
+    <h2>${hw.title}</h2>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
+      <span class="badge ${hw.priority==='high'?'priority-high':'priority-med'}">${hw.priority==='high'?'중요':'보통'}</span>
+      <span class="badge" style="background:var(--green-light);color:var(--green-dark);">${stName}</span>
+      <span class="badge" style="background:var(--blue-light);color:var(--blue);">마감 ${hw.due||''}</span>
+    </div>
+    <div class="hw-desc">${hw.desc||''}</div>
+    <div style="font-size:12px;font-weight:500;color:var(--text2);margin:12px 0 6px;">체크리스트</div>
+    ${(hw.items||[]).map((item,i)=>`
+      <div class="check-item" id="ci-${i}" onclick="${isTeacher?'':'toggleCheck('+JSON.stringify(hwId)+','+i+')'}">
+        <div class="check-circle ${hw.done?.[i]?'done':''}" id="cc-${i}"></div>
+        <span class="check-text ${hw.done?.[i]?'done':''}" id="ct-${i}">${item}</span>
+      </div>`).join('')}
+    <div class="btn-row" style="margin-top:16px;">
+      ${isTeacher ? `<button class="btn-danger" onclick="deleteHw('${hwId}')">삭제</button>` : ''}
+      <button class="btn-outline" onclick="closeSheet()">닫기</button>
+    </div>
+  `);
+};
+
+window.toggleCheck = async (hwId, idx) => {
+  const snap = await getDoc(doc(db,'homeworks',hwId));
+  if (!snap.exists()) return;
+  const hw = snap.data();
+  const done = [...(hw.done||hw.items.map(()=>false))];
+  done[idx] = !done[idx];
+  await updateDoc(doc(db,'homeworks',hwId), {done});
+  // update UI
+  const cc = document.getElementById('cc-'+idx);
+  const ct = document.getElementById('ct-'+idx);
+  if (cc) cc.className = 'check-circle ' + (done[idx]?'done':'');
+  if (ct) ct.className = 'check-text ' + (done[idx]?'done':'');
+  showToast(done[idx] ? '완료 체크!' : '체크 해제');
+};
+
+window.deleteHw = async (hwId) => {
+  if (!confirm('숙제를 삭제할까요?')) return;
+  await deleteDoc(doc(db,'homeworks',hwId));
+  closeSheet(); showToast('삭제되었어요');
+};
+
+window.openAddHomework = async () => {
+  const sSnap = await getDocs(query(col('users'), where('teacherId','==',currentUser.uid)));
+  const students = sSnap.docs.map(d=>({id:d.id,...d.data()}));
+  if (!students.length) { showToast('먼저 학생을 연결해 주세요'); return; }
+  openSheet(`
+    <h2>숙제 출제</h2>
+    <div class="form-group"><label>학생</label>
+      <select id="hw-student">${students.map(s=>`<option value="${s.id}">${s.name}</option>`).join('')}</select>
+    </div>
+    <div class="form-group"><label>제목</label><input id="hw-title" placeholder="숙제 제목"></div>
+    <div class="form-group"><label>과목</label><input id="hw-subject" placeholder="수학, 영어..."></div>
+    <div class="form-group"><label>내용 설명</label><textarea id="hw-desc" rows="3" placeholder="구체적인 숙제 내용..."></textarea></div>
+    <div class="form-group"><label>마감일</label><input type="date" id="hw-due"></div>
+    <div class="form-group"><label>체크리스트 (줄바꿈으로 구분)</label><textarea id="hw-items" rows="4" placeholder="p.84 1~5번&#10;p.85 6~10번&#10;단어 암기"></textarea></div>
+    <div class="form-group"><label>중요도</label>
+      <select id="hw-priority"><option value="high">중요</option><option value="medium">보통</option></select>
+    </div>
+    <div class="btn-row">
+      <button class="btn-outline" onclick="closeSheet()">취소</button>
+      <button class="btn-green" onclick="saveHomework()">출제하기</button>
+    </div>
+  `);
+};
+
+window.saveHomework = async () => {
+  const title = document.getElementById('hw-title').value.trim();
+  if (!title) { showToast('제목을 입력해 주세요'); return; }
+  const rawItems = document.getElementById('hw-items').value;
+  const items = rawItems ? rawItems.split('\n').filter(Boolean) : ['숙제 완료'];
+  await addDoc(col('homeworks'), {
+    teacherId: currentUser.uid,
+    studentId: document.getElementById('hw-student').value,
+    title,
+    subject: document.getElementById('hw-subject').value,
+    desc: document.getElementById('hw-desc').value,
+    due: document.getElementById('hw-due').value,
+    priority: document.getElementById('hw-priority').value,
+    items,
+    done: items.map(()=>false),
+    createdAt: serverTimestamp()
+  });
+  closeSheet(); showToast('숙제가 출제되었어요!');
+};
+
+// ── Teacher: Notes ──
+function renderTeacherNotes() {
+  setContent(`<div class="loading"><div class="spinner"></div></div>`);
+  const uid = currentUser.uid;
+  const q = query(col('notes'), where('teacherId','==',uid), orderBy('createdAt','desc'));
+  const unsub = onSnapshot(q, async snap => {
+    const notes = snap.docs.map(d=>({id:d.id,...d.data()}));
+    const sSnap = await getDocs(query(col('users'), where('teacherId','==',uid)));
+    const students = sSnap.docs.map(d=>({id:d.id,...d.data()}));
+    // chip filter
+    let html = `<div class="chip-row">
+      <div class="chip ${!filterStudentId?'active':''}" onclick="setFilter(null)">전체</div>
+      ${students.map(s=>`<div class="chip ${filterStudentId===s.id?'active':''}" onclick="setFilter('${s.id}')">${s.name}</div>`).join('')}
+    </div>`;
+    const filtered = filterStudentId ? notes.filter(n=>n.studentId===filterStudentId) : notes;
+    if (!filtered.length) { html += '<div class="empty">수업 노트가 없어요</div>'; }
+    else html += filtered.map(n=>{
+      const st = students.find(s=>s.id===n.studentId);
+      return `<div class="card card-pressable" onclick="openNoteDetail('${n.id}')">
+        <div class="row" style="margin-bottom:6px;">
+          <span style="font-size:13px;font-weight:500;">${st?.name||''}</span>
+          <span class="badge" style="background:var(--blue-light);color:var(--blue);margin-left:6px;">${n.subject||''}</span>
+          <span style="flex:1;"></span>
+          <span style="font-size:11px;color:var(--text3);">${fmtDate(n.createdAt)}</span>
+        </div>
+        <div class="note-content">${(n.content||'').slice(0,80)}${n.content?.length>80?'...':''}</div>
+        <div style="margin-top:6px;"><span class="stars">${starStr(n.rating||4)}</span></div>
+      </div>`;
+    }).join('');
+    setContent(html);
+  });
+  unsubListeners.push(unsub);
+}
+
+window.setFilter = (sid) => { filterStudentId = sid; renderTeacherNotes(); };
+
+window.openNoteDetail = async (noteId) => {
+  const snap = await getDoc(doc(db,'notes',noteId));
+  if (!snap.exists()) return;
+  const n = {id:snap.id,...snap.data()};
+  const sSnap = await getDoc(doc(db,'users',n.studentId));
+  const stName = sSnap.exists() ? sSnap.data().name : '학생';
+  const isTeacher = userProfile.role === 'teacher';
+  openSheet(`
+    <h2>${n.subject||'수업 노트'}</h2>
+    <div style="display:flex;gap:6px;margin-bottom:12px;">
+      <span style="font-size:13px;font-weight:500;">${stName}</span>
+      <span class="stars" style="margin-left:auto;">${starStr(n.rating||4)}</span>
+    </div>
+    <div class="note-content" style="margin-bottom:10px;">${n.content||''}</div>
+    ${n.feedback ? `<div class="feedback-box">📝 ${n.feedback}</div>` : ''}
+    <div class="btn-row" style="margin-top:16px;">
+      ${isTeacher ? `<button class="btn-danger" onclick="deleteNote('${noteId}')">삭제</button>` : ''}
+      <button class="btn-outline" onclick="closeSheet()">닫기</button>
+    </div>
+  `);
+};
+
+window.deleteNote = async (noteId) => {
+  if (!confirm('노트를 삭제할까요?')) return;
+  await deleteDoc(doc(db,'notes',noteId));
+  closeSheet(); showToast('삭제되었어요');
+};
+
+window.openAddNote = async () => {
+  const sSnap = await getDocs(query(col('users'), where('teacherId','==',currentUser.uid)));
+  const students = sSnap.docs.map(d=>({id:d.id,...d.data()}));
+  if (!students.length) { showToast('먼저 학생을 연결해 주세요'); return; }
+  noteRating = 4;
+  openSheet(`
+    <h2>수업 노트 작성</h2>
+    <div class="form-group"><label>학생</label>
+      <select id="note-student">${students.map(s=>`<option value="${s.id}">${s.name}</option>`).join('')}</select>
+    </div>
+    <div class="form-group"><label>과목</label><input id="note-subject" placeholder="수학, 영어..."></div>
+    <div class="form-group"><label>수업 내용</label><textarea id="note-content" rows="4" placeholder="오늘 수업에서 다룬 내용..."></textarea></div>
+    <div class="form-group"><label>별점</label>
+      <div class="rating-stars" id="rating-stars">
+        ${[1,2,3,4,5].map(i=>`<span class="rating-star ${i<=4?'lit':''}" id="rs-${i}" onclick="setNoteRating(${i})">★</span>`).join('')}
+      </div>
+    </div>
+    <div class="form-group"><label>피드백 메모 (학생에게 공개)</label><input id="note-feedback" placeholder="다음 시간 준비사항..."></div>
+    <div class="btn-row">
+      <button class="btn-outline" onclick="closeSheet()">취소</button>
+      <button class="btn-green" onclick="saveNote()">저장</button>
+    </div>
+  `);
+};
+
+window.setNoteRating = (r) => {
+  noteRating = r;
+  [1,2,3,4,5].forEach(i => {
+    const el = document.getElementById('rs-'+i);
+    if (el) el.className = 'rating-star' + (i<=r?' lit':'');
+  });
+};
+
+window.saveNote = async () => {
+  const content = document.getElementById('note-content').value.trim();
+  if (!content) { showToast('수업 내용을 입력해 주세요'); return; }
+  await addDoc(col('notes'), {
+    teacherId: currentUser.uid,
+    studentId: document.getElementById('note-student').value,
+    subject: document.getElementById('note-subject').value,
+    content,
+    rating: noteRating,
+    feedback: document.getElementById('note-feedback').value,
+    createdAt: serverTimestamp()
+  });
+  closeSheet(); showToast('노트가 저장되었어요!');
+};
+
+// ── Teacher: Students ──
+async function renderTeacherStudents() {
+  setContent(`<div class="loading"><div class="spinner"></div></div>`);
+  const sSnap = await getDocs(query(col('users'), where('teacherId','==',currentUser.uid)));
+  const students = sSnap.docs.map(d=>({id:d.id,...d.data()}));
+  if (!students.length) {
+    setContent(`<div class="empty" style="padding-top:60px;">연결된 학생이 없어요<br><small>학생이 회원가입 시 선생님 이메일을 입력하면 자동 연결돼요</small></div>`);
+    return;
+  }
+  const hwSnap = await getDocs(query(col('homeworks'), where('teacherId','==',currentUser.uid)));
+  const hws = hwSnap.docs.map(d=>({id:d.id,...d.data()}));
+  const nSnap = await getDocs(query(col('notes'), where('teacherId','==',currentUser.uid)));
+  const notes = nSnap.docs.map(d=>({id:d.id,...d.data()}));
+  setContent(students.map(st=>{
+    const sHws = hws.filter(h=>h.studentId===st.id);
+    const sNotes = notes.filter(n=>n.studentId===st.id);
+    const avgRating = sNotes.length ? Math.round(sNotes.reduce((s,n)=>s+(n.rating||4),0)/sNotes.length*10)/10 : '-';
+    return `<div class="card">
+      <div class="row" style="margin-bottom:10px;">
+        <div class="avatar" style="width:42px;height:42px;font-size:16px;background:var(--green-light);color:var(--green-dark);">${st.name[0]}</div>
+        <div class="flex1">
+          <div class="name">${st.name}</div>
+          <div class="meta">${st.school||''}</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <span class="badge" style="background:var(--green-light);color:var(--green-dark);">숙제 ${sHws.length}개</span>
+        <span class="badge" style="background:var(--blue-light);color:var(--blue);">노트 ${sNotes.length}회</span>
+        <span class="badge" style="background:var(--amber-light);color:var(--amber-dark);">평균 ★${avgRating}</span>
+      </div>
+    </div>`;
+  }).join(''));
+}
+
+// ── Student: Home ──
+async function renderStudentHome() {
+  setContent(`<div class="loading"><div class="spinner"></div></div>`);
+  const uid = currentUser.uid;
+  const hwSnap = await getDocs(query(col('homeworks'), where('studentId','==',uid), orderBy('createdAt','desc')));
+  const hws = hwSnap.docs.map(d=>({id:d.id,...d.data()}));
+  const nSnap = await getDocs(query(col('notes'), where('studentId','==',uid), orderBy('createdAt','desc')));
+  const notes = nSnap.docs.map(d=>({id:d.id,...d.data()})).slice(0,3);
+  const totalDone = hws.reduce((s,h)=>(h.done||[]).filter(Boolean).length+s,0);
+  const totalAll = hws.reduce((s,h)=>(h.items||[]).length+s,0);
+  const pct = totalAll ? Math.round(totalDone/totalAll*100) : 0;
+  setContent(`
+    <div class="stat-grid">
+      <div class="stat-card"><div class="stat-label">전체 숙제</div><div class="stat-val">${hws.length}개</div></div>
+      <div class="stat-card"><div class="stat-label">완료율</div><div class="stat-val">${pct}%</div></div>
+    </div>
+    <div class="section-title">미완료 숙제</div>
+    ${hws.filter(h=>{const d=(h.done||[]).filter(Boolean).length;return d<(h.items||[]).length;}).slice(0,3).map(hw=>`
+      <div class="card card-pressable" onclick="openHwDetail('${hw.id}')">
+        <div class="row" style="margin-bottom:5px;">
+          <span class="badge ${hw.priority==='high'?'priority-high':'priority-med'}">${hw.priority==='high'?'중요':'보통'}</span>
+          <span style="flex:1;"></span>
+          <span style="font-size:11px;color:var(--text3);">~${hw.due||''}</span>
+        </div>
+        <div class="hw-title">${hw.title}</div>
+        <div class="progress-bar"><div class="progress-fill" style="width:${Math.round((hw.done||[]).filter(Boolean).length/((hw.items||[]).length||1)*100)}%"></div></div>
+      </div>`).join('') || '<div class="empty">미완료 숙제가 없어요 🎉</div>'}
+    <div class="section-title">최근 수업 피드백</div>
+    ${notes.map(n=>`
+      <div class="card">
+        <div class="row" style="margin-bottom:5px;">
+          <span class="badge" style="background:var(--blue-light);color:var(--blue);">${n.subject||''}</span>
+          <span style="flex:1;"></span>
+          <span class="stars">${starStr(n.rating||4)}</span>
+        </div>
+        <div class="note-content">${(n.content||'').slice(0,60)}...</div>
+        ${n.feedback?`<div class="feedback-box">💬 ${n.feedback}</div>`:''}
+      </div>`).join('') || '<div class="empty">수업 피드백이 없어요</div>'}
+  `);
+}
+
+// ── Student: Homework ──
+function renderStudentHomework() {
+  setContent(`<div class="loading"><div class="spinner"></div></div>`);
+  const uid = currentUser.uid;
+  const q = query(col('homeworks'), where('studentId','==',uid), orderBy('createdAt','desc'));
+  const unsub = onSnapshot(q, snap => {
+    const hws = snap.docs.map(d=>({id:d.id,...d.data()}));
+    const totalDone = hws.reduce((s,h)=>(h.done||[]).filter(Boolean).length+s,0);
+    const totalAll = hws.reduce((s,h)=>(h.items||[]).length+s,0);
+    const pct = totalAll ? Math.round(totalDone/totalAll*100) : 0;
+    let html = `<div class="card" style="margin-bottom:14px;">
+      <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+        <span style="font-size:13px;color:var(--text2);">전체 진행률</span>
+        <span style="font-size:13px;font-weight:500;color:var(--green);">${totalDone}/${totalAll}</span>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+    </div>`;
+    if (!hws.length) { html += '<div class="empty">숙제가 없어요 🎉</div>'; }
+    else html += hws.map(hw=>{
+      const done=(hw.done||[]).filter(Boolean).length;
+      const total=(hw.items||[]).length||1;
+      return `<div class="card card-pressable" onclick="openHwDetail('${hw.id}')">
+        <div class="row" style="margin-bottom:6px;">
+          <span class="badge ${hw.priority==='high'?'priority-high':'priority-med'}">${hw.priority==='high'?'중요':'보통'}</span>
+          <span class="badge" style="background:var(--blue-light);color:var(--blue);margin-left:5px;">${hw.subject||''}</span>
+          <span style="flex:1;"></span>
+          <span style="font-size:11px;color:var(--text3);">~${hw.due||''}</span>
+        </div>
+        <div class="hw-title">${hw.title}</div>
+        <div class="hw-desc">${hw.desc||''}</div>
+        <div class="progress-bar"><div class="progress-fill" style="width:${Math.round(done/total*100)}%"></div></div>
+        <div class="hw-meta" style="margin-top:5px;">${done}/${total} 완료</div>
+      </div>`;
+    }).join('');
+    setContent(html);
+  });
+  unsubListeners.push(unsub);
+}
+
+// ── Student: Notes ──
+function renderStudentNotes() {
+  setContent(`<div class="loading"><div class="spinner"></div></div>`);
+  const uid = currentUser.uid;
+  const q = query(col('notes'), where('studentId','==',uid), orderBy('createdAt','desc'));
+  const unsub = onSnapshot(q, snap => {
+    const notes = snap.docs.map(d=>({id:d.id,...d.data()}));
+    if (!notes.length) { setContent('<div class="empty">수업 기록이 없어요</div>'); return; }
+    setContent(notes.map(n=>`
+      <div class="card card-pressable" onclick="openNoteDetail('${n.id}')">
+        <div class="row" style="margin-bottom:6px;">
+          <span class="badge" style="background:var(--blue-light);color:var(--blue);">${n.subject||''}</span>
+          <span style="flex:1;"></span>
+          <span class="stars">${starStr(n.rating||4)}</span>
+          <span style="font-size:11px;color:var(--text3);margin-left:8px;">${fmtDate(n.createdAt)}</span>
+        </div>
+        <div class="note-content">${(n.content||'').slice(0,80)}${n.content?.length>80?'...':''}</div>
+        ${n.feedback?`<div class="feedback-box" style="margin-top:7px;">💬 ${n.feedback}</div>`:''}
+      </div>`).join(''));
+  });
+  unsubListeners.push(unsub);
+}
+
+</script>
+</body>
+</html>
